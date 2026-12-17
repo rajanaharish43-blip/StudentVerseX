@@ -1,0 +1,60 @@
+import { describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { ThemeProvider } from '../contexts/ThemeContext';
+import { ToastProvider } from '../contexts/ToastContext';
+import { AuthProvider } from '../contexts/AuthContext';
+import IntroSplash from '../components/common/IntroSplash';
+import { AppRoutes } from '../App';
+
+vi.mock('../lib/supabase', () => ({
+  isSupabaseConfigured: false,
+  supabase: null,
+  API_BASE_URL: '',
+}));
+
+function renderAt(route) {
+  return render(
+    <ThemeProvider>
+      <ToastProvider>
+        <AuthProvider>
+          <MemoryRouter initialEntries={[route]}>
+            <AppRoutes />
+          </MemoryRouter>
+        </AuthProvider>
+      </ToastProvider>
+    </ThemeProvider>
+  );
+}
+
+describe('StudentVerse X routing & protection', () => {
+  it('renders the public landing page', () => {
+    renderAt('/');
+    expect(
+      screen.getByRole('heading', { level: 1, name: /Everything a student needs/i })
+    ).toBeInTheDocument();
+  });
+
+  it('renders the 404 page for unknown routes', () => {
+    renderAt('/does-not-exist');
+    expect(screen.getByText('404')).toBeInTheDocument();
+    expect(screen.getByText(/Page not found/i)).toBeInTheDocument();
+  });
+
+  it('redirects unauthenticated users from protected routes to login', async () => {
+    renderAt('/app/dashboard');
+    expect(await screen.findByText(/Sign in to StudentVerse X/i)).toBeInTheDocument();
+  });
+
+  it('renders intro logo splash and remembers dismissal in sessionStorage', () => {
+    sessionStorage.removeItem('svx-intro-seen');
+    render(
+      <ThemeProvider>
+        <IntroSplash />
+      </ThemeProvider>
+    );
+    expect(screen.getByRole('status', { name: /Loading StudentVerse X/i })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Skip intro/i }));
+    expect(sessionStorage.getItem('svx-intro-seen')).toBe('1');
+  });
+});
