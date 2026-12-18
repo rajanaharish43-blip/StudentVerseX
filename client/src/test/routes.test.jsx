@@ -54,6 +54,23 @@ describe('StudentVerse X routing & protection', () => {
     expect(screen.getByText(/Enter a valid email format with "@"/i)).toBeInTheDocument();
   });
 
+  it('toggles Remember me preference on login and clears remembered email when unchecked', () => {
+    localStorage.setItem('svx-remember-me', '1');
+    localStorage.setItem('svx-remembered-email', 'saved.student@nit.edu.in');
+
+    renderAt('/login');
+    const emailInput = screen.getByLabelText(/Email address/i);
+    const rememberCheckbox = screen.getByLabelText(/Remember me/i);
+
+    expect(emailInput).toHaveValue('saved.student@nit.edu.in');
+    expect(rememberCheckbox).toBeChecked();
+
+    fireEvent.click(rememberCheckbox);
+    expect(rememberCheckbox).not.toBeChecked();
+    expect(localStorage.getItem('svx-remember-me')).toBe('0');
+    expect(localStorage.getItem('svx-remembered-email')).toBeNull();
+  });
+
   it('renders intro logo splash and remembers dismissal in sessionStorage', () => {
     sessionStorage.removeItem('svx-intro-seen');
     render(

@@ -8,6 +8,11 @@ import SupabaseNotice from '../../components/common/SupabaseNotice';
 import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
 import { formatAuthError } from '../../utils/authErrors';
+import {
+  getRememberedEmail,
+  getRememberMePreference,
+  saveRememberMePreference,
+} from '../../utils/authStorage';
 import { validateEmail } from '../../utils/validation';
 
 export default function LoginPage() {
@@ -25,7 +30,8 @@ export default function LoginPage() {
   const location = useLocation();
   const from = location.state?.from?.pathname || '/app/dashboard';
 
-  const [email, setEmail] = useState('');
+  const [rememberMe, setRememberMe] = useState(() => getRememberMePreference());
+  const [email, setEmail] = useState(() => getRememberedEmail());
   const [emailTouched, setEmailTouched] = useState(false);
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -51,6 +57,11 @@ export default function LoginPage() {
   const showEmailError = emailTouched && email.length > 0 && !emailCheck.valid;
   const activeEmail = user?.email || emailCheck.email;
 
+  const handleRememberChange = (checked) => {
+    setRememberMe(checked);
+    saveRememberMePreference(checked, emailCheck.valid ? emailCheck.email : '');
+  };
+
   const handlePasswordSubmit = async (e) => {
     e.preventDefault();
     setErrorMsg('');
@@ -67,7 +78,7 @@ export default function LoginPage() {
 
     setSubmitting(true);
     try {
-      await signIn({ email: emailCheck.email, password });
+      await signIn({ email: emailCheck.email, password, rememberMe });
       setCooldown(30);
       toast.info(`Verification code sent to ${emailCheck.email}.`);
     } catch (err) {
@@ -88,7 +99,7 @@ export default function LoginPage() {
 
     setVerifying(true);
     try {
-      await verifyLoginCode({ email: activeEmail, code: cleanedCode });
+      await verifyLoginCode({ email: activeEmail, code: cleanedCode, rememberMe });
       toast.success('Email verified! Welcome to StudentVerse X.');
       navigate(from, { replace: true });
     } catch (err) {
@@ -156,17 +167,30 @@ export default function LoginPage() {
             )}
 
             <form onSubmit={handleVerifyCode} className="space-y-4">
-              <Input
+                <Input
                 label="Email verification code"
                 type="text"
                 inputMode="numeric"
                 autoComplete="one-time-code"
                 placeholder="Enter 6–8 digit code"
                 value={code}
-                onChange={(e) => setCode(e.target.value.replace(/[^0-9]/g, '').slice(0, 8))}
+                onChange={(e) => {
+                  if (errorMsg) setErrorMsg('');
+                  setCode(e.target.value.replace(/[^0-9]/g, '').slice(0, 8));
+                }}
                 hint="Check your inbox and spam folder for the one-time login code."
                 required
               />
+
+              <label className="flex cursor-pointer items-center gap-2 text-xs text-slate-600 select-none dark:text-slate-300">
+                <input
+                  type="checkbox"
+                  checked={rememberMe}
+                  onChange={(e) => handleRememberChange(e.target.checked)}
+                  className="h-4 w-4 rounded border-slate-300 text-sky-600 focus:ring-sky-500 dark:border-slate-700 dark:bg-slate-900 dark:text-blue-500"
+                />
+                <span>Keep me signed in on this device (30 days)</span>
+              </label>
 
               <Button type="submit" className="w-full" loading={verifying} disabled={!isConfigured}>
                 <ShieldCheck className="h-4 w-4" />
@@ -219,7 +243,10 @@ export default function LoginPage() {
                   autoComplete="email"
                   placeholder="name@university.edu"
                   value={email}
-                  onChange={(e) => setEmail(e.target.value)}
+                  onChange={(e) => {
+                    if (errorMsg) setErrorMsg('');
+                    setEmail(e.target.value);
+                  }}
                   onBlur={() => setEmailTouched(true)}
                   error={showEmailError ? emailCheck.error : undefined}
                   hint={!showEmailError ? 'Use a valid format, e.g., name@university.edu' : undefined}
@@ -240,10 +267,22 @@ export default function LoginPage() {
                   autoComplete="current-password"
                   placeholder="Enter your password"
                   value={password}
-                  onChange={(e) => setPassword(e.target.value)}
+                  onChange={(e) => {
+                    if (errorMsg) setErrorMsg('');
+                    setPassword(e.target.value);
+                  }}
                   required
                 />
-                <div className="mt-1.5 text-right">
+                <div className="mt-2.5 flex items-center justify-between gap-3">
+                  <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-slate-600 select-none dark:text-slate-300">
+                    <input
+                      type="checkbox"
+                      checked={rememberMe}
+                      onChange={(e) => handleRememberChange(e.target.checked)}
+                      className="h-4 w-4 rounded border-slate-300 text-sky-600 focus:ring-sky-500 dark:border-slate-700 dark:bg-slate-900 dark:text-blue-500"
+                    />
+                    <span>Remember me</span>
+                  </label>
                   <Link
                     to="/forgot-password"
                     className="text-xs font-medium text-blue-600 hover:underline dark:text-blue-400"
@@ -251,6 +290,11 @@ export default function LoginPage() {
                     Forgot password?
                   </Link>
                 </div>
+                <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                  {rememberMe
+                    ? 'Keeps you signed in across restarts and remembers your email on this device.'
+                    : 'Session ends when you close the browser; nothing is saved on this device.'}
+                </p>
               </div>
 
               <Button type="submit" className="w-full" loading={submitting} disabled={!isConfigured}>
