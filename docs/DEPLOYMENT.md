@@ -20,8 +20,9 @@ Follow this checklist in order before publishing StudentVerse X to production.
      - `https://your-production-domain.vercel.app/reset-password`
      - `http://localhost:5173/login` *(keep for local dev if needed)*
      - `http://localhost:5173/reset-password`
-4. **Configure Custom SMTP (recommended for production):**
-   - Enable Custom SMTP under **Project Settings → Authentication → SMTP Settings** (e.g., Resend, Brevo, SendGrid, Postmark) so signup confirmations and password reset emails do not hit Supabase's 2 emails/hour default mailer cap.
+4. **Configure Custom SMTP & Login Verification Code Template:**
+   - Enable Custom SMTP under **Project Settings → Authentication → SMTP Settings** (e.g., Resend, Brevo, SendGrid, Postmark) so signup confirmations, password resets, and login verification codes do not hit Supabase's 2 emails/hour default mailer cap.
+   - In **Authentication → Email Templates → Magic Link**, make sure `{{ .Token }}` is included in the email body so users receive the numeric login verification code.
 
 ---
 

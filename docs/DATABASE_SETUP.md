@@ -29,6 +29,10 @@ Supabase's default built-in email sender is capped at roughly **2 emails per hou
 - **For local development/testing:** In **Authentication → Providers → Email**, toggle **Confirm email** OFF so signups sign in immediately without consuming the email quota.
 - **For production:** Configure a **Custom SMTP** provider (e.g., Resend, Brevo, or SendGrid) under **Project Settings → Authentication → SMTP Settings**, then tune **Authentication → Rate Limits**.
 
+### Post-Login Email Verification Code (2FA OTP)
+After password sign-in, StudentVerse X sends a one-time numeric code via Supabase Email OTP (`signInWithOtp` / `verifyOtp`).
+- In **Supabase Dashboard → Authentication → Email Templates → Magic Link**, ensure the template includes `{{ .Token }}` (e.g., `Your verification code is: <strong>{{ .Token }}</strong>`) so users receive the numeric code in their inbox.
+
 ## 4. Configure Environment Files
 - Copy `client/.env.example` to `client/.env` and fill in `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`.
 - Copy `server/.env.example` to `server/.env` and fill in `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and optionally `GEMINI_API_KEY` or `OPENAI_API_KEY` for the AI Study Assistant.

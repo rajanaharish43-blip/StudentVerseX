@@ -7,22 +7,31 @@ import { Input } from '../../components/ui/Input';
 import SupabaseNotice from '../../components/common/SupabaseNotice';
 import { useAuth } from '../../contexts/AuthContext';
 import { formatAuthError } from '../../utils/authErrors';
+import { validateEmail } from '../../utils/validation';
 
 export default function ForgotPasswordPage() {
   const { requestPasswordReset, isConfigured } = useAuth();
   const [email, setEmail] = useState('');
+  const [emailTouched, setEmailTouched] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [sent, setSent] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
+  const emailCheck = validateEmail(email);
+  const showEmailError = emailTouched && email.length > 0 && !emailCheck.valid;
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setErrorMsg('');
-    if (!email.trim()) return;
+    setEmailTouched(true);
+    if (!emailCheck.valid) {
+      setErrorMsg(emailCheck.error);
+      return;
+    }
 
     setSubmitting(true);
     try {
-      await requestPasswordReset(email.trim());
+      await requestPasswordReset(emailCheck.email);
       setSent(true);
     } catch (err) {
       setErrorMsg(formatAuthError(err, 'Could not send reset email.'));
@@ -70,13 +79,16 @@ export default function ForgotPasswordPage() {
               </div>
             )}
 
-            <form onSubmit={handleSubmit} className="space-y-4">
+            <form onSubmit={handleSubmit} noValidate className="space-y-4">
               <Input
                 label="Email address"
                 type="email"
-                placeholder="you@university.edu"
+                placeholder="name@university.edu"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
+                onBlur={() => setEmailTouched(true)}
+                error={showEmailError ? emailCheck.error : undefined}
+                hint={!showEmailError ? 'Use a valid format, e.g., name@university.edu' : undefined}
                 required
               />
               <Button type="submit" className="w-full" loading={submitting} disabled={!isConfigured}>

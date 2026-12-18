@@ -11,7 +11,8 @@ import { useAuth } from '../contexts/AuthContext';
 const CURRENT_YEAR = new Date().getFullYear();
 
 export default function PublicLayout() {
-  const { user } = useAuth();
+  const { user, isEmailCodeVerified } = useAuth();
+  const isVerifiedUser = Boolean(user && isEmailCodeVerified);
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const navLinks = [
@@ -57,7 +58,7 @@ export default function PublicLayout() {
 
           <div className="hidden items-center gap-3 md:flex">
             <ThemeToggle />
-            {user ? (
+            {isVerifiedUser ? (
               <Link to="/app/dashboard">
                 <Button size="sm">Open Dashboard</Button>
               </Link>
@@ -102,7 +103,7 @@ export default function PublicLayout() {
                 </Link>
               ))}
               <div className="mt-2 flex flex-col gap-2 border-t border-slate-200 pt-3 dark:border-slate-800">
-                {user ? (
+                {isVerifiedUser ? (
                   <Link to="/app/dashboard" onClick={() => setMobileOpen(false)}>
                     <Button className="w-full">Open Dashboard</Button>
                   </Link>

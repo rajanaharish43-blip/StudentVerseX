@@ -163,7 +163,8 @@ const STUDENT_TRACKS = [
 ];
 
 export default function LandingPage() {
-  const { user } = useAuth();
+  const { user: rawUser, isEmailCodeVerified } = useAuth();
+  const user = rawUser && isEmailCodeVerified ? rawUser : null;
   const [activeTabId, setActiveTabId] = useState('dashboard');
   const activeTab = PREVIEW_TABS.find((t) => t.id === activeTabId) || PREVIEW_TABS[0];
 

@@ -46,6 +46,14 @@ describe('StudentVerse X routing & protection', () => {
     expect(await screen.findByText(/Sign in to StudentVerse X/i)).toBeInTheDocument();
   });
 
+  it('shows clear inline email validation error on login for malformed email', () => {
+    renderAt('/login');
+    const emailInput = screen.getByLabelText(/Email address/i);
+    fireEvent.change(emailInput, { target: { value: 'invalid-email' } });
+    fireEvent.blur(emailInput);
+    expect(screen.getByText(/Enter a valid email format with "@"/i)).toBeInTheDocument();
+  });
+
   it('renders intro logo splash and remembers dismissal in sessionStorage', () => {
     sessionStorage.removeItem('svx-intro-seen');
     render(

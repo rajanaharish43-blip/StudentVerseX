@@ -3,6 +3,38 @@ import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import { useTheme } from './ThemeContext';
 
 const AuthContext = createContext(null);
+const VERIFIED_KEY_PREFIX = 'svx-email-2fa:';
+
+function getSessionVerified(userId) {
+  if (!userId) return false;
+  try {
+    return sessionStorage.getItem(`${VERIFIED_KEY_PREFIX}${userId}`) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function markSessionVerified(userId) {
+  if (!userId) return;
+  try {
+    sessionStorage.setItem(`${VERIFIED_KEY_PREFIX}${userId}`, '1');
+  } catch {
+    // Ignore storage failures
+  }
+}
+
+function clearAllSessionVerified() {
+  try {
+    const keysToRemove = [];
+    for (let i = 0; i < sessionStorage.length; i += 1) {
+      const k = sessionStorage.key(i);
+      if (k && k.startsWith(VERIFIED_KEY_PREFIX)) keysToRemove.push(k);
+    }
+    keysToRemove.forEach((k) => sessionStorage.removeItem(k));
+  } catch {
+    // Ignore storage failures
+  }
+}
 
 export function AuthProvider({ children }) {
   const { setTheme } = useTheme();
@@ -10,6 +42,7 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [profile, setProfile] = useState(null);
   const [settings, setSettings] = useState(null);
+  const [isEmailCodeVerified, setIsEmailCodeVerified] = useState(false);
   const [loading, setLoading] = useState(() => Boolean(isSupabaseConfigured && supabase));
 
   const loadUserRecords = useCallback(
@@ -88,22 +121,29 @@ export function AuthProvider({ children }) {
     supabase.auth.getSession().then(async ({ data }) => {
       if (!mounted) return;
       const currentSession = data?.session || null;
+      const authUser = currentSession?.user || null;
       setSession(currentSession);
-      setUser(currentSession?.user || null);
-      if (currentSession?.user) {
-        await loadUserRecords(currentSession.user);
+      setUser(authUser);
+      setIsEmailCodeVerified(getSessionVerified(authUser?.id));
+      if (authUser) {
+        await loadUserRecords(authUser);
       }
       if (mounted) setLoading(false);
     });
 
-    const { data: listener } = supabase.auth.onAuthStateChange(async (_event, nextSession) => {
+    const { data: listener } = supabase.auth.onAuthStateChange(async (event, nextSession) => {
+      const authUser = nextSession?.user || null;
       setSession(nextSession || null);
-      setUser(nextSession?.user || null);
-      if (nextSession?.user) {
-        await loadUserRecords(nextSession.user);
-      } else {
+      setUser(authUser);
+
+      if (event === 'SIGNED_OUT' || !authUser) {
+        clearAllSessionVerified();
+        setIsEmailCodeVerified(false);
         setProfile(null);
         setSettings(null);
+      } else {
+        setIsEmailCodeVerified(getSessionVerified(authUser.id));
+        await loadUserRecords(authUser);
       }
       setLoading(false);
     });
@@ -113,6 +153,29 @@ export function AuthProvider({ children }) {
       listener?.subscription?.unsubscribe();
     };
   }, [loadUserRecords]);
+
+  const sendLoginVerificationCode = async (email) => {
+    if (!supabase) throw new Error('Supabase is not configured.');
+    const { error } = await supabase.auth.signInWithOtp({
+      email,
+      options: { shouldCreateUser: false },
+    });
+    if (error) throw error;
+  };
+
+  const verifyLoginCode = async ({ email, code }) => {
+    if (!supabase) throw new Error('Supabase is not configured.');
+    const { data, error } = await supabase.auth.verifyOtp({
+      email,
+      token: code.trim(),
+      type: 'email',
+    });
+    if (error) throw error;
+    const verifiedUserId = data?.user?.id || user?.id;
+    markSessionVerified(verifiedUserId);
+    setIsEmailCodeVerified(true);
+    return data;
+  };
 
   const signUp = async ({ email, password, fullName }) => {
     if (!supabase) throw new Error('Supabase is not configured.');
@@ -125,6 +188,14 @@ export function AuthProvider({ children }) {
       },
     });
     if (error) throw error;
+
+    // If auto-signed in (Confirm Email off), require email OTP code before accessing /app
+    if (data?.session && data?.user) {
+      clearAllSessionVerified();
+      setIsEmailCodeVerified(false);
+      await sendLoginVerificationCode(email);
+    }
+
     return data;
   };
 
@@ -132,10 +203,17 @@ export function AuthProvider({ children }) {
     if (!supabase) throw new Error('Supabase is not configured.');
     const { data, error } = await supabase.auth.signInWithPassword({ email, password });
     if (error) throw error;
+
+    // Require fresh 2nd-factor email verification code after password sign-in
+    clearAllSessionVerified();
+    setIsEmailCodeVerified(false);
+    await sendLoginVerificationCode(email);
     return data;
   };
 
   const signOut = async () => {
+    clearAllSessionVerified();
+    setIsEmailCodeVerified(false);
     if (!supabase) return;
     const { error } = await supabase.auth.signOut();
     if (error) throw error;
@@ -180,10 +258,13 @@ export function AuthProvider({ children }) {
         profile,
         settings,
         setSettings,
+        isEmailCodeVerified,
         loading,
         signUp,
         signIn,
         signOut,
+        sendLoginVerificationCode,
+        verifyLoginCode,
         requestPasswordReset,
         updatePassword,
         refreshProfile,

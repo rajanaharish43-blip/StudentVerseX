@@ -8,6 +8,7 @@ import SupabaseNotice from '../../components/common/SupabaseNotice';
 import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
 import { formatAuthError } from '../../utils/authErrors';
+import { validateEmail } from '../../utils/validation';
 
 export default function RegisterPage() {
   const { signUp, isConfigured } = useAuth();
@@ -16,18 +17,27 @@ export default function RegisterPage() {
 
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
+  const [emailTouched, setEmailTouched] = useState(false);
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [verificationSent, setVerificationSent] = useState(false);
 
+  const emailCheck = validateEmail(email);
+  const showEmailError = emailTouched && email.length > 0 && !emailCheck.valid;
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setErrorMsg('');
+    setEmailTouched(true);
 
     if (!fullName.trim()) {
       setErrorMsg('Please enter your full name.');
+      return;
+    }
+    if (!emailCheck.valid) {
+      setErrorMsg(emailCheck.error);
       return;
     }
     if (password.length < 8) {
@@ -42,14 +52,14 @@ export default function RegisterPage() {
     setSubmitting(true);
     try {
       const data = await signUp({
-        email: email.trim(),
+        email: emailCheck.email,
         password,
         fullName: fullName.trim(),
       });
 
       if (data?.session) {
-        toast.success('Account created! Welcome to StudentVerse X.');
-        navigate('/app/dashboard', { replace: true });
+        toast.info(`Account created! Enter the verification code sent to ${emailCheck.email}.`);
+        navigate('/login', { replace: true });
       } else {
         setVerificationSent(true);
         toast.info('Check your inbox to verify your email address.');
@@ -98,7 +108,7 @@ export default function RegisterPage() {
               </div>
             )}
 
-            <form onSubmit={handleSubmit} className="space-y-4">
+            <form onSubmit={handleSubmit} noValidate className="space-y-4">
               <Input
                 label="Full name"
                 type="text"
@@ -108,15 +118,26 @@ export default function RegisterPage() {
                 onChange={(e) => setFullName(e.target.value)}
                 required
               />
-              <Input
-                label="Email address"
-                type="email"
-                autoComplete="email"
-                placeholder="you@university.edu"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
-              />
+              <div>
+                <Input
+                  label="Email address"
+                  type="email"
+                  autoComplete="email"
+                  placeholder="name@university.edu"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  onBlur={() => setEmailTouched(true)}
+                  error={showEmailError ? emailCheck.error : undefined}
+                  hint={!showEmailError ? 'Use a valid format, e.g., name@university.edu' : undefined}
+                  required
+                />
+                {email.length > 0 && emailCheck.valid && (
+                  <p className="mt-1 inline-flex items-center gap-1 text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                    Valid email format
+                  </p>
+                )}
+              </div>
               <Input
                 label="Password"
                 type="password"

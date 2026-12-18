@@ -30,5 +30,14 @@ export function formatAuthError(err, fallback = 'Authentication failed. Please t
     return 'An account with this email already exists. Try signing in instead.';
   }
 
+  if (
+    code === 'otp_expired' ||
+    lower.includes('token has expired') ||
+    lower.includes('invalid otp') ||
+    lower.includes('invalid token')
+  ) {
+    return 'That verification code is invalid or expired. Request a new code and try again.';
+  }
+
   return msg || fallback;
 }

@@ -1,5 +1,8 @@
+import { useId } from 'react';
+
 export function Input({ label, error, hint, className = '', id, ...props }) {
-  const inputId = id || props.name;
+  const autoId = useId();
+  const inputId = id || props.name || autoId;
   return (
     <div className="space-y-1.5">
       {label && (
@@ -21,7 +24,8 @@ export function Input({ label, error, hint, className = '', id, ...props }) {
 }
 
 export function Textarea({ label, error, hint, className = '', id, rows = 4, ...props }) {
-  const inputId = id || props.name;
+  const autoId = useId();
+  const inputId = id || props.name || autoId;
   return (
     <div className="space-y-1.5">
       {label && (
@@ -44,7 +48,8 @@ export function Textarea({ label, error, hint, className = '', id, rows = 4, ...
 }
 
 export function Select({ label, error, children, className = '', id, ...props }) {
-  const inputId = id || props.name;
+  const autoId = useId();
+  const inputId = id || props.name || autoId;
   return (
     <div className="space-y-1.5">
       {label && (

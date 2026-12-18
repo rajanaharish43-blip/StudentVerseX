@@ -14,7 +14,8 @@ function createSessionUuid() {
 }
 
 export default function AiAssistantMiniCard() {
-  const { user, session, isConfigured } = useAuth();
+  const { user, isEmailCodeVerified, session, isConfigured } = useAuth();
+  const isVerifiedUser = Boolean(user && isEmailCodeVerified);
   const location = useLocation();
 
   const [open, setOpen] = useState(false);
@@ -94,7 +95,7 @@ export default function AiAssistantMiniCard() {
             </div>
 
             <div className="flex items-center gap-1">
-              {user && (
+              {isVerifiedUser && (
                 <Link
                   to="/app/ai-assistant"
                   onClick={() => setOpen(false)}
@@ -118,7 +119,7 @@ export default function AiAssistantMiniCard() {
           </div>
 
           <div className="space-y-3 p-3.5">
-            {user ? (
+            {isVerifiedUser ? (
               <>
                 {messages.length > 0 ? (
                   <div className="max-h-44 space-y-2 overflow-y-auto pr-1 text-xs svx-scrollbar">
